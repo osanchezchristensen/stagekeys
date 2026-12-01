@@ -6,7 +6,10 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const SEED = [
   ["Friday I'm in Love", 'The Cure', 'Wish', '3:34'],
   ['Santeria', 'Sublime', 'Sublime', '3:03'],
-  ['Daughters', 'John Mayer', 'Heavier Things', '3:59'],
+  ['Daughters', 'John Mayer', 'Heavier Things', '3:59', {
+    key: 'Bm', bpm: '125', keys: 'Triplet feel (3 per beat).\nChords only: paste your lyrics in Edit.',
+    chart: '[Intro]\nBm7  Em7  A7sus4  D   x2\n\n[Verse 1]\nBm7  Em7  A7sus4  D   x4\n\n[Chorus]\nBm7  E7  A7sus4  D   x4\n\n[Instrumental]\nBm7  Em7  A7sus4  D   x2\n\n[Verse 2]\nBm7  Em7  A7sus4  D   x2\n\n[Chorus]\nBm7  E7  A7sus4  D   x4\n\n[Bridge]\nD9  Gm  D\nDmaj7  Dsus2  Bm7\nEm7  D/F#  Gm11\nA7sus4  Bm7\n\n[Instrumental]\nBm7  E7  A7sus4  D\nBm7  E7  A7sus4\n\n[Interlude]\nD  Bm7  E7  A7sus4\nD  Bm7  E7  A7sus4  D\n\n[Chorus]\nBm7  E7  A7sus4  D   x4\n\n[Outro]\nBm7  E7  A7sus4  D   x2\n',
+  }],
   ['Gravity', 'John Mayer', 'Continuum', '4:06'],
   ['I Never Lie', 'Zach Top', 'Cold Beer & Country Music', '3:45'],
   ['Lovesong', 'The Cure', 'Greatest Hits', '3:28'],
@@ -14,7 +17,7 @@ const SEED = [
   ['Better Together', 'Jack Johnson', 'In Between Dreams', '3:28'],
   ['Drops of Jupiter (Tell Me)', 'Train', 'Drops Of Jupiter', '4:20'],
 ];
-const mk = (t, a, al, d) => ({ id: uid(), title: t, artist: a, album: al, dur: d, key: '', bpm: '', keys: '', chart: '', tr: 0, ink: [] });
+const mk = (t, a, al, d, extra) => Object.assign({ id: uid(), title: t, artist: a, album: al, dur: d, key: '', bpm: '', keys: '', chart: '', tr: 0, ink: [] }, extra);
 
 function load() {
   try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && Array.isArray(j.songs) && j.songs.length) return j; } catch (e) {}

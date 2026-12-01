@@ -71,7 +71,7 @@ A simple web app I open on my iPad (portrait) or laptop to read chords, lyrics a
 
 ## 9. Constraints and notes
 - Lyrics and chords are copyrighted. The app ships with **no** lyrics. I paste my own for personal use.
-- The 9 starter songs are title/artist/album/length only.
+- The 9 starter songs are title/artist/album/length only, except Daughters, which ships with a chord-only chart (sections and chords, no lyrics), key, BPM and a keys note.
 - Known limit: data is per device and per browser. Use Backup/Restore to move it.
 
 ## 10. Open questions
