@@ -50,17 +50,20 @@ function tChord(c, n) {
     return ((n < 0 || m[2] === 'b') ? FL : SH)[idx] + m[3];
   }).join('/');
 }
+// A chord may be wrapped in parentheses, e.g. "(Bm7)", or a group like "(Bm7 E7)".
+const PAREN = /^(\(?)(.+?)(\)?)$/;
+const bare = w => PAREN.exec(w)[2];
 function isChordLine(l) {
   if (!l.trim()) return false;
   let n = 0;
-  for (const w of l.trim().split(/\s+/)) { if (CH.test(w)) n++; else if (!FILL.test(w)) return false; }
+  for (const w of l.trim().split(/\s+/)) { if (CH.test(bare(w))) n++; else if (!FILL.test(w)) return false; }
   return n > 0;
 }
 function tLine(l, n) {
   if (!n) return l;
   let out = '';
   l.replace(/\S+/g, (tok, s) => {
-    const t = CH.test(tok) ? tChord(tok, n) : tok;
+    const t = tok.replace(PAREN, (m, a, c, b) => CH.test(c) ? a + tChord(c, n) + b : m);
     if (out.length < s) out += ' '.repeat(s - out.length); else if (out.length) out += ' ';
     out += t; return tok;
   });
@@ -137,7 +140,7 @@ function songChords(s) {
   const add = c => { c = tChord(c, n); if (!seen.has(c)) { seen.add(c); out.push(c); } };
   for (const l of s.chart.split('\n')) {
     if (/\[[^\]]+\]/.test(l)) l.replace(/\[([^\]]+)\]/g, (m, c) => { c = c.trim(); if (CH.test(c)) add(c); return m; });
-    else if (isChordLine(l)) l.trim().split(/\s+/).forEach(w => CH.test(w) && add(w));
+    else if (isChordLine(l)) l.trim().split(/\s+/).map(bare).forEach(w => CH.test(w) && add(w));
   }
   return out;
 }
