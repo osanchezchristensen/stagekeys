@@ -39,7 +39,7 @@ A simple web app I open on my iPad (portrait) or laptop to read chords, lyrics a
 - Pencil marks stay lined up when I change font size or transpose (today they stay at fixed positions and can drift).
 - Reminder to export a backup after I edit a lot (iPad browsers can clear site data).
 - Per-song "last used font size" so each song keeps its own.
-- A readable setlist print/PDF view for a paper backup.
+- A readable setlist print/PDF view for a paper backup. (Done: **Print** in the setlist panel prints page 1 = setlist with key, BPM, length and total time, then one page per song with a chart or keys notes, transposed as set. Pencil marks are not printed. On iPad: Print → pinch out on the preview or Share → Save to Files for a PDF.)
 
 ### Later (only if I ask)
 - Import a whole setlist from a text/CSV file.

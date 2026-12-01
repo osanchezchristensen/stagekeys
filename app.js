@@ -392,6 +392,22 @@ $('#undo').onclick = () => { (song().ink || []).pop(); changed(song().id + ':ink
 $('#clearInk').onclick = () => { if ((song().ink || []).length && confirm('Erase all pencil marks on this song?')) { song().ink = []; changed(song().id + ':ink'); redraw(); } };
 $('#penOnly').onclick = () => { tool.penOnly = !tool.penOnly; $('#penOnly').classList.toggle('on', tool.penOnly); toast(tool.penOnly ? 'Only the Pencil draws; fingers scroll' : 'Fingers draw too'); };
 
+/* ---------- print / PDF (paper backup) ---------- */
+// Page 1: the setlist. Then one page per song that has a chart or keys notes, transposed as set.
+// Pencil marks are not printed.
+function buildPrint() {
+  const key = s => !s.key ? '' : CH.test(s.key.trim()) ? tChord(s.key.trim(), s.tr || 0) : s.key;
+  const secs = d => { const m = /^(\d+):(\d\d)$/.exec((d || '').trim()); return m ? +m[1] * 60 + +m[2] : 0; };
+  const total = S.songs.reduce((t, s) => t + secs(s.dur), 0);
+  const rows = S.songs.map((s, i) => `<tr><td class="n">${i + 1}</td><td><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></td><td>${esc(key(s))}</td><td class="r">${esc(s.bpm)}</td><td class="r">${esc(s.dur)}</td></tr>`).join('');
+  const meta = s => [s.artist, s.key && 'Key ' + key(s) + (s.tr ? ` (transposed ${s.tr > 0 ? '+' : ''}${s.tr})` : ''), s.bpm && s.bpm + ' BPM', s.dur].filter(Boolean).map(esc).join(' · ');
+  const pages = S.songs.map((s, i) => (s.chart.trim() || s.keys.trim()) ? `<section class="psong"><h2>${i + 1}. ${esc(s.title)}</h2><div class="pmeta">${meta(s)}</div>${s.keys.trim() ? `<div class="pkeys">${esc(s.keys)}</div>` : ''}<div class="chart">${s.chart.trim() ? renderChart(s) : ''}</div></section>` : '').join('');
+  $('#print').innerHTML = `<h1>Setlist</h1><div class="pdate">${new Date().toLocaleDateString()} · ${S.songs.length} songs${total ? ' · ' + Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0') + ' total' : ''}</div>` +
+    `<table><thead><tr><th class="n">#</th><th>Song</th><th>Key</th><th class="r">BPM</th><th class="r">Length</th></tr></thead><tbody>${rows}</tbody></table>` + pages;
+}
+addEventListener('beforeprint', buildPrint); // also covers Ctrl/Cmd+P
+$('#printBtn').onclick = () => { stopScroll(); buildPrint(); print(); };
+
 /* ---------- boot ---------- */
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 if (innerWidth <= 820) $('#side').classList.add('hide');
