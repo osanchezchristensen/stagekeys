@@ -184,7 +184,7 @@ function setMode(m) {
   $('#view').style.display = m === 'perform' ? '' : 'none';
   $('#tools').style.display = m === 'perform' ? '' : 'none';
   $('#editor').style.display = m === 'edit' ? 'block' : 'none';
-  if (m === 'edit') { stopScroll(); setInk(false); fillEditor(); } else { renderSong(); wake(); }
+  if (m === 'edit') { stopScroll(); setInk(false); fillEditor(); } else { renderSong(); wake(); remindBackup(); }
 }
 function select(i) {
   S.cur = Math.max(0, Math.min(S.songs.length - 1, i)); save();
@@ -203,8 +203,8 @@ $('#mEdit').onclick = () => setMode('edit');
 $('#doneEdit').onclick = () => setMode('perform');
 $('#fsUp').onclick = () => { S.set.fs = Math.min(72, S.set.fs + 2); save(); renderSong(); };
 $('#fsDn').onclick = () => { S.set.fs = Math.max(12, S.set.fs - 2); save(); renderSong(); };
-$('#trUp').onclick = () => { const s = song(); s.tr = ((s.tr || 0) + 1 + 12) % 12; if (s.tr > 6) s.tr -= 12; save(); renderSong(); };
-$('#trDn').onclick = () => { const s = song(); s.tr = ((s.tr || 0) - 1 + 12) % 12; if (s.tr > 6) s.tr -= 12; save(); renderSong(); };
+$('#trUp').onclick = () => { const s = song(); s.tr = ((s.tr || 0) + 1 + 12) % 12; if (s.tr > 6) s.tr -= 12; changed(s.id + ':tr'); renderSong(); };
+$('#trDn').onclick = () => { const s = song(); s.tr = ((s.tr || 0) - 1 + 12) % 12; if (s.tr > 6) s.tr -= 12; changed(s.id + ':tr'); renderSong(); };
 $('#chBtn').onclick = () => { S.set.chords = S.set.chords === false; save(); renderChordBar(); };
 // Chord diagram width in px (default 124). The bar's height changes, so re-fit the ink layer too.
 const chordSize = d => { S.set.cw = Math.max(84, Math.min(244, (S.set.cw || 124) + d)); save(); renderChordBar(); requestAnimationFrame(sizeInk); };
@@ -216,28 +216,55 @@ $('#eChart').addEventListener('input', e => {
   const t = e.target; if (/\[\/?(ch|tab)\]/.test(t.value)) { const p = t.selectionStart; t.value = t.value.replace(/\[\/?(ch|tab)\]/g, ''); t.selectionStart = t.selectionEnd = Math.min(p, t.value.length); }
 });
 [['eTitle', 'title'], ['eArtist', 'artist'], ['eAlbum', 'album'], ['eDur', 'dur'], ['eKey', 'key'], ['eBpm', 'bpm'], ['eKeys', 'keys'], ['eChart', 'chart']]
-  .forEach(([id, k]) => $('#' + id).addEventListener('input', e => { song()[k] = e.target.value; save(); renderList(); }));
+  .forEach(([id, k]) => $('#' + id).addEventListener('input', e => { song()[k] = e.target.value; changed(song().id + ':edit'); renderList(); }));
 $('#tmpl').onclick = () => {
   const ta = $('#eChart');
   if (ta.value.trim() && !confirm('Replace the current chart with the example?')) return;
   ta.value = '[Intro]\nG   D   Em   C\n\n[Verse 1]\nG           D\nSample words go on this line\nEm          C\nWith the chords sitting above\n\n[Chorus]\n[G]Or write them [D]inline like [Em]this, between [C]brackets\n';
-  song().chart = ta.value; save(); renderList();
+  song().chart = ta.value; changed(song().id + ':edit'); renderList();
 };
-$('#addSong').onclick = () => { S.songs.push(mk('New song', '', '', '')); S.cur = S.songs.length - 1; save(true); setMode('edit'); renderList(); renderSong(); fillEditor(); $('#eTitle').focus(); $('#eTitle').select(); };
-$('#delSong').onclick = () => { if (S.songs.length < 2) return toast('Keep at least one song'); if (!confirm('Delete "' + song().title + '"? Its notes and pencil marks go too.')) return; S.songs.splice(S.cur, 1); S.cur = Math.min(S.cur, S.songs.length - 1); save(true); fillEditor(); renderSong(); };
-const move = d => { const j = S.cur + d; if (j < 0 || j >= S.songs.length) return; [S.songs[S.cur], S.songs[j]] = [S.songs[j], S.songs[S.cur]]; S.cur = j; save(true); renderList(); };
+$('#addSong').onclick = () => { S.songs.push(mk('New song', '', '', '')); S.cur = S.songs.length - 1; changed(); save(true); setMode('edit'); renderList(); renderSong(); fillEditor(); $('#eTitle').focus(); $('#eTitle').select(); };
+$('#delSong').onclick = () => { if (S.songs.length < 2) return toast('Keep at least one song'); if (!confirm('Delete "' + song().title + '"? Its notes and pencil marks go too.')) return; S.songs.splice(S.cur, 1); S.cur = Math.min(S.cur, S.songs.length - 1); changed(); save(true); fillEditor(); renderSong(); };
+const move = d => { const j = S.cur + d; if (j < 0 || j >= S.songs.length) return; [S.songs[S.cur], S.songs[j]] = [S.songs[j], S.songs[S.cur]]; S.cur = j; changed('order'); save(true); renderList(); };
 $('#mvUp').onclick = () => move(-1); $('#mvDn').onclick = () => move(1);
 
 $('#exportBtn').onclick = () => {
+  backedUp();
   const b = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(b);
   a.download = 'stagekeys-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 };
 $('#importBtn').onclick = () => $('#importFile').click();
+
+/* ---------- backup reminder ---------- */
+// S.bk = { at: last backup time, n: changes since then, first: time of the first change since then,
+//          snooze: no reminder before this time }. A change is counted once per song and kind
+// (chart/notes edit, pencil, transpose) per app session, so a long edit counts as one.
+const DAY = 864e5, counted = new Set();
+const bk = () => (S.bk = Object.assign({ at: 0, n: 0, first: 0, snooze: 0 }, S.bk));
+function changed(key) {
+  if (key) { if (counted.has(key)) return save(); counted.add(key); }
+  const b = bk(); b.n++; if (!b.first) b.first = Date.now(); save(); bkDot();
+}
+function bkDot() { $('#exportBtn').classList.toggle('due', bk().n > 0); }
+// Shown on opening the app, on leaving Edit, and on putting the Pencil down; never while auto-scrolling.
+function remindBackup() {
+  const b = bk(), now = Date.now();
+  if (!b.n || playing || now < b.snooze || (b.n < 5 && now - b.first < 7 * DAY)) return;
+  const since = b.at ? 'since your last backup (' + new Date(b.at).toLocaleDateString() + ')' : 'and no backup yet';
+  $('#bkMsg').textContent = `${b.n} change${b.n > 1 ? 's' : ''} ${since}. iPad browsers can clear saved data, so save a backup file.`;
+  $('#bkBanner').hidden = false;
+}
+function backedUp() {
+  Object.assign(bk(), { at: Date.now(), n: 0, first: 0, snooze: 0 }); counted.clear();
+  $('#bkBanner').hidden = true; bkDot(); save(true);
+}
+$('#bkNow').onclick = () => $('#exportBtn').click();
+$('#bkLater').onclick = () => { bk().snooze = Date.now() + DAY; save(); $('#bkBanner').hidden = true; };
 $('#importFile').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { const j = JSON.parse(await f.text()); if (!j.songs || !j.songs.length) throw 0; if (!confirm('Replace everything in this app with the backup?')) return; S = j; S.set = Object.assign({ fs: 26, theme: 'dark', speed: 30 }, S.set); S.cur = 0; save(true); renderSong(); toast('Restored'); }
+  try { const j = JSON.parse(await f.text()); if (!j.songs || !j.songs.length) throw 0; if (!confirm('Replace everything in this app with the backup?')) return; S = j; S.set = Object.assign({ fs: 26, theme: 'dark', speed: 30 }, S.set); S.cur = 0; backedUp(); renderSong(); toast('Restored'); }
   catch (x) { toast('That file is not a StageKeys backup'); }
   e.target.value = '';
 };
@@ -344,7 +371,7 @@ const endStroke = () => {
   if (curStroke.p.length === 1) curStroke.p.push(curStroke.p[0]);
   const st = curStroke, L = layout(); curStroke = null;
   st.p = st.p.map(([x, y]) => toAnchor(x, y, L)); st.f = L.fs;
-  (song().ink = song().ink || []).push(st); save(); sched();
+  (song().ink = song().ink || []).push(st); changed(song().id + ':ink'); sched();
 };
 ink.addEventListener('pointerup', endStroke); ink.addEventListener('pointercancel', endStroke);
 ink.addEventListener('contextmenu', e => e.preventDefault());
@@ -352,19 +379,19 @@ ink.addEventListener('contextmenu', e => e.preventDefault());
 function setInk(on) {
   tool.on = on; $('#penBtn').classList.toggle('on', on); $('#inkTools').classList.toggle('show', on); view.classList.toggle('inking', on);
 }
-$('#penBtn').onclick = () => setInk(!tool.on);
+$('#penBtn').onclick = () => { setInk(!tool.on); if (!tool.on) remindBackup(); };
 document.querySelectorAll('.dotc').forEach(b => b.onclick = () => {
   tool.c = b.dataset.c; tool.e = false; tool.a = b.dataset.hl ? 0.35 : 1; tool.w = b.dataset.hl ? 20 : 2.6;
   document.querySelectorAll('.dotc').forEach(x => x.classList.toggle('sel', x === b)); $('#eraser').classList.remove('on');
 });
 document.querySelector('.dotc').classList.add('sel');
 $('#eraser').onclick = () => { tool.e = !tool.e; $('#eraser').classList.toggle('on', tool.e); if (tool.e) document.querySelectorAll('.dotc').forEach(x => x.classList.remove('sel')); };
-$('#undo').onclick = () => { (song().ink || []).pop(); save(); redraw(); };
-$('#clearInk').onclick = () => { if ((song().ink || []).length && confirm('Erase all pencil marks on this song?')) { song().ink = []; save(); redraw(); } };
+$('#undo').onclick = () => { (song().ink || []).pop(); changed(song().id + ':ink'); redraw(); };
+$('#clearInk').onclick = () => { if ((song().ink || []).length && confirm('Erase all pencil marks on this song?')) { song().ink = []; changed(song().id + ':ink'); redraw(); } };
 $('#penOnly').onclick = () => { tool.penOnly = !tool.penOnly; $('#penOnly').classList.toggle('on', tool.penOnly); toast(tool.penOnly ? 'Only the Pencil draws; fingers scroll' : 'Fingers draw too'); };
 
 /* ---------- boot ---------- */
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 if (innerWidth <= 820) $('#side').classList.add('hide');
-renderSong(); wake();
+renderSong(); wake(); bkDot(); remindBackup();
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
