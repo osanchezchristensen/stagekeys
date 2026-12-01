@@ -145,6 +145,7 @@ function renderChordBar() {
   const bar = $('#chordbar'), list = S.set.chords === false ? [] : songChords(song());
   $('#chBtn').classList.toggle('on', S.set.chords !== false);
   bar.style.display = list.length ? 'flex' : 'none';
+  bar.style.setProperty('--cw', (S.set.cw || 124) + 'px');
   bar.innerHTML = list.map(c => { const p = chordPitches(c); return p ? `<div class="cc"><b>${esc(c)}</b>${pianoSvg(p)}</div>` : ''; }).join('');
 }
 
@@ -202,6 +203,9 @@ $('#fsDn').onclick = () => { S.set.fs = Math.max(12, S.set.fs - 2); save(); rend
 $('#trUp').onclick = () => { const s = song(); s.tr = ((s.tr || 0) + 1 + 12) % 12; if (s.tr > 6) s.tr -= 12; save(); renderSong(); };
 $('#trDn').onclick = () => { const s = song(); s.tr = ((s.tr || 0) - 1 + 12) % 12; if (s.tr > 6) s.tr -= 12; save(); renderSong(); };
 $('#chBtn').onclick = () => { S.set.chords = S.set.chords === false; save(); renderChordBar(); };
+// Chord diagram width in px (default 124). The bar's height changes, so re-fit the ink layer too.
+const chordSize = d => { S.set.cw = Math.max(84, Math.min(244, (S.set.cw || 124) + d)); save(); renderChordBar(); requestAnimationFrame(sizeInk); };
+$('#cwUp').onclick = () => chordSize(20); $('#cwDn').onclick = () => chordSize(-20);
 $('#themeBtn').onclick = () => { S.set.theme = S.set.theme === 'dark' ? 'light' : 'dark'; save(); renderSong(); };
 $('#spd').oninput = e => { S.set.speed = +e.target.value; save(); };
 

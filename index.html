@@ -52,9 +52,9 @@ input[type=range]{width:110px;accent-color:var(--acc)}
 #inkTools{display:none;gap:8px;align-items:center}
 #inkTools.show{display:flex}
 #chordbar{display:none;gap:10px;overflow-x:auto;padding:6px 12px 8px;background:var(--panel);border-bottom:1px solid var(--line);flex:none;-webkit-overflow-scrolling:touch}
-.cc{flex:none;width:124px;text-align:center}
-.cc b{display:block;font:700 16px ui-monospace,Menlo,Consolas,monospace;margin-bottom:3px}
-.pk{width:124px;height:auto;display:block}
+.cc{flex:none;width:var(--cw,124px);text-align:center}
+.cc b{display:block;font:700 calc(var(--cw,124px)*.13) ui-monospace,Menlo,Consolas,monospace;margin-bottom:3px}
+.pk{width:var(--cw,124px);height:auto;display:block}
 .pk .wk{fill:#fff;stroke:#6b6f7a;stroke-width:.6}
 .pk .bk{fill:#15161a}
 .pk .dt{fill:#2f7cff;stroke:#fff;stroke-width:1}
@@ -131,7 +131,7 @@ input[type=range]{width:110px;accent-color:var(--acc)}
         <button id="penOnly" class="on" title="When on, fingers scroll and only the Pencil draws">Pencil only</button>
       </div>
       <div class="sp"></div>
-      <button id="chBtn" class="on">♪ Chords</button>
+      <div class="seg"><button id="chBtn" class="on">♪ Chords</button><button id="cwDn" title="Smaller chord diagrams">−</button><button id="cwUp" title="Bigger chord diagrams">+</button></div>
       <button id="themeBtn">☀/☾</button>
     </div>
     <div id="chordbar"></div>
