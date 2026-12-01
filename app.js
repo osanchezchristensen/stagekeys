@@ -167,7 +167,7 @@ function renderSong() {
   $('#keysbox').textContent = s.keys || '';
   $('#chart').innerHTML = s.chart.trim() ? renderChart(s) : '<div id="empty">No chart yet.<br>Tap <b>Edit</b> and paste in your chords + lyrics and keyboard notes.</div>';
   $('#trLbl').textContent = 'Key ' + (s.tr > 0 ? '+' : '') + (s.tr || '±0');
-  document.documentElement.style.setProperty('--fs', S.set.fs + 'px');
+  document.documentElement.style.setProperty('--fs', fsOf(s) + 'px');
   document.documentElement.dataset.theme = S.set.theme;
   $('#spd').value = S.set.speed;
   renderList(); renderChordBar();
@@ -201,8 +201,10 @@ $('#nextBtn').onclick = () => select(S.cur + 1);
 $('#mPerform').onclick = () => setMode('perform');
 $('#mEdit').onclick = () => setMode('edit');
 $('#doneEdit').onclick = () => setMode('perform');
-$('#fsUp').onclick = () => { S.set.fs = Math.min(72, S.set.fs + 2); save(); renderSong(); };
-$('#fsDn').onclick = () => { S.set.fs = Math.max(12, S.set.fs - 2); save(); renderSong(); };
+// Each song keeps its own font size (song.fs). Songs never resized use the default, S.set.fs.
+const fsOf = s => s.fs || S.set.fs;
+const fontSize = d => { const s = song(); s.fs = Math.max(12, Math.min(72, fsOf(s) + d)); save(); renderSong(); };
+$('#fsUp').onclick = () => fontSize(2); $('#fsDn').onclick = () => fontSize(-2);
 $('#trUp').onclick = () => { const s = song(); s.tr = ((s.tr || 0) + 1 + 12) % 12; if (s.tr > 6) s.tr -= 12; changed(s.id + ':tr'); renderSong(); };
 $('#trDn').onclick = () => { const s = song(); s.tr = ((s.tr || 0) - 1 + 12) % 12; if (s.tr > 6) s.tr -= 12; changed(s.id + ':tr'); renderSong(); };
 $('#chBtn').onclick = () => { S.set.chords = S.set.chords === false; save(); renderChordBar(); };
@@ -312,7 +314,7 @@ function layout() {
   const kb = $('#keysbox'), ch = $('#chart'), A = [];
   if (kb.offsetHeight) A.push([-1, kb.offsetTop]);
   for (let i = 0; i < ch.children.length; i++) A.push([i, ch.children[i].offsetTop]);
-  return { A, top: new Map(A), fs: S.set.fs, left: ch.offsetLeft };
+  return { A, top: new Map(A), fs: fsOf(song()), left: ch.offsetLeft };
 }
 const r3 = v => Math.round(v * 1000) / 1000;
 function toAnchor(x, y, L) {
