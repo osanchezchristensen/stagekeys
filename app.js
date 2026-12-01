@@ -266,23 +266,56 @@ function sizeInk() {
   ink.style.width = W + 'px'; ink.style.height = H + 'px'; ink.width = Math.round(W * d); ink.height = Math.round(H * d);
   redraw();
 }
-function drawStroke(st) {
-  const W = ink.clientWidth, p = st.p;
+/* Saved marks are anchored to the chart line they were drawn on, so they follow the text
+   when font size, transpose or screen width change. A saved point is [line, x, y]:
+   line = index of the chart line (-1 = keys box), x = distance from the chart's left edge,
+   y = distance below that line's top, both in units of the font size.
+   s.f is the font size the stroke was drawn at (scales the pen width). */
+function layout() {
+  const kb = $('#keysbox'), ch = $('#chart'), A = [];
+  if (kb.offsetHeight) A.push([-1, kb.offsetTop]);
+  for (let i = 0; i < ch.children.length; i++) A.push([i, ch.children[i].offsetTop]);
+  return { A, top: new Map(A), fs: S.set.fs, left: ch.offsetLeft };
+}
+const r3 = v => Math.round(v * 1000) / 1000;
+function toAnchor(x, y, L) {
+  let a = L.A[0];
+  for (const b of L.A) { if (b[1] <= y) a = b; else break; }
+  return [a[0], r3((x - L.left) / L.fs), r3((y - a[1]) / L.fs)];
+}
+function fromAnchor(q, L) {
+  let t = L.top.get(q[0]);
+  if (t === undefined) t = q[0] < 0 ? L.A[0][1] : L.A[L.A.length - 1][1]; // keys box removed / chart got shorter
+  return [L.left + q[1] * L.fs, t + q[2] * L.fs];
+}
+// Marks from before v3 were saved as [x as a fraction of page width, y in px]; convert them once.
+function migrateInk(s, L) {
+  if (!(s.ink || []).some(st => st.p[0].length === 2)) return;
+  const W = ink.clientWidth;
+  s.ink.forEach(st => { if (st.p[0].length === 2) { st.p = st.p.map(([x, y]) => toAnchor(x * W, y, L)); st.f = L.fs; } });
+  save();
+}
+function drawStroke(st, L) {
+  const live = st === curStroke, p = live ? st.p : st.p.map(q => fromAnchor(q, L));
   ctx.globalCompositeOperation = st.e ? 'destination-out' : 'source-over';
-  ctx.globalAlpha = st.e ? 1 : st.a; ctx.strokeStyle = st.c; ctx.lineWidth = st.w; ctx.lineCap = ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.moveTo(p[0][0] * W, p[0][1]);
-  for (let i = 1; i < p.length; i++) ctx.lineTo(p[i][0] * W, p[i][1]);
+  ctx.globalAlpha = st.e ? 1 : st.a; ctx.strokeStyle = st.c; ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.lineWidth = live ? st.w : st.w * L.fs / (st.f || L.fs);
+  ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]);
+  for (let i = 1; i < p.length; i++) ctx.lineTo(p[i][0], p[i][1]);
   ctx.stroke();
 }
 function redraw() {
   const d = devicePixelRatio || 1;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ink.width, ink.height); ctx.setTransform(d, 0, 0, d, 0, 0);
-  (song().ink || []).forEach(drawStroke); if (curStroke) drawStroke(curStroke);
+  if (!view.offsetParent || !ink.clientWidth) return; // hidden (Edit mode): no layout to anchor to
+  const L = layout(); if (!L.A.length) return;
+  migrateInk(song(), L);
+  (song().ink || []).forEach(st => drawStroke(st, L)); if (curStroke) drawStroke(curStroke, L);
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
 const sched = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; redraw(); }); };
 new ResizeObserver(sizeInk).observe($('#page'));
-const pt = e => { const r = ink.getBoundingClientRect(); return [+((e.clientX - r.left) / r.width).toFixed(4), +(e.clientY - r.top).toFixed(1)]; };
+const pt = e => { const r = ink.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }; // page px while drawing; anchored on pen-up
 ink.addEventListener('pointerdown', e => {
   if (!tool.on) return;
   ink.setPointerCapture(e.pointerId);
@@ -299,7 +332,9 @@ const endStroke = () => {
   if (scrolling) { scrolling = null; return; }
   if (!curStroke) return;
   if (curStroke.p.length === 1) curStroke.p.push(curStroke.p[0]);
-  (song().ink = song().ink || []).push(curStroke); curStroke = null; save(); sched();
+  const st = curStroke, L = layout(); curStroke = null;
+  st.p = st.p.map(([x, y]) => toAnchor(x, y, L)); st.f = L.fs;
+  (song().ink = song().ink || []).push(st); save(); sched();
 };
 ink.addEventListener('pointerup', endStroke); ink.addEventListener('pointercancel', endStroke);
 ink.addEventListener('contextmenu', e => e.preventDefault());

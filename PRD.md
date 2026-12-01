@@ -48,11 +48,11 @@ A simple web app I open on my iPad (portrait) or laptop to read chords, lyrics a
 
 ## 6. Data model (stored as one JSON object)
 ```
-{ songs: [ { id, title, artist, album, dur, key, bpm, keys, chart, tr, ink: [ { c, w, a, e, p: [[x(0-1), y(px)], ...] } ] } ],
+{ songs: [ { id, title, artist, album, dur, key, bpm, keys, chart, tr, ink: [ { c, w, a, e, f, p: [[line, x, y], ...] } ] } ],
   cur: <index of current song>,
   set: { fs, theme, speed, chords } }
 ```
-`chart` is the pasted text. `tr` is the transpose in half steps. `ink` holds pencil strokes (x as a fraction of page width, y in pixels).
+`chart` is the pasted text. `tr` is the transpose in half steps. `ink` holds pencil strokes. Each point is anchored to a chart line: `line` is the line's index (-1 = keys box), `x` is the distance from the chart's left edge and `y` the distance below that line's top, both in font-size units, so marks follow the text when font size, transpose or screen width change. `f` is the font size the stroke was drawn at (scales the pen width). Older backups with `[x(0-1), y(px)]` points are converted automatically when the song is first shown.
 
 ## 7. Tech and hosting
 - Static files only: `index.html`, `app.js` (source), `sw.js`, `manifest.webmanifest`, icons.
